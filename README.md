@@ -2,7 +2,7 @@
 
 一套基于 **ASUS ROG MAXIMUS Z790 HERO** 主板的 OpenCore EFI，运行在 **macOS Tahoe 26.7.3** 上，SMBIOS 为 `MacPro7,1`。本仓库收录可直接使用的 EFI、实机截图以及完整的驱动说明。
 
-> **隐私声明：三码（序列号 MLB、主板序列号、系统 UUID、ROM）已从 `config.plist` 中清空**，全部截图中的序列号、UUID、MAC 地址、IPv4 地址、显示器序列号也已做打码处理。`PlatformInfo → Generic` 保持为空，首次安装请用 OpenCore Configurator / ProperTree 生成属于自己的三码，或者使用 `Automatic = true` 由 OpenCore 自动生成。公开分享的 EFI **绝不要**直接刷入含有他人三码的配置。
+> **隐私声明：三码（序列号 MLB、主板序列号、系统 UUID、ROM）已从 `config.plist` 中清空**，全部截图中的序列号、UUID、MAC 地址、IPv4 地址、显示器序列号也已做打码处理；机箱实拍照片已清除 GPS 定位与设备元数据。`PlatformInfo → Generic` 保持为空，首次安装请用 OpenCore Configurator / ProperTree 生成属于自己的三码，或者使用 `Automatic = true` 由 OpenCore 自动生成。公开分享的 EFI **绝不要**直接刷入含有他人三码的配置。
 
 ---
 
@@ -54,6 +54,20 @@
 - <https://github.com/ARMINCHEN789/VK03-Panel-For-Valkyrie-chassis-drive-VK03-For-macOS>
 
 该驱动实现了触控输入、硬件信息页、电源控制和音乐播放信息显示，与 EFI 中的 USB 端口映射配合使用。
+
+### 机箱实拍与整体介绍
+
+![VALKYRIE VK03 机箱实拍](images/10-case-photo.jpg)
+
+这台机器装在 **VALKYRIE VK03** 白色海景房机箱里，侧面与前脸均为钢化玻璃，整机走白色简约风：白色定制编织线、蓝色 ARGB 风扇与水冷排、底部进风网孔。前面板右下角内嵌的 **VK03 USB 触控副屏** 是这台机器的亮点——它显示实时时间、CPU/GPU 温度、天气、音乐封面与播放控制（上方实拍中正在显示 Audirvana 的播放界面），并支持触控操作，详细驱动见上面链接。
+
+机箱内部三块屏幕各自独立工作，互不干扰：
+
+- **VK03 前置触控屏**：USB 枚举为 `Touch Screen` + `USBDISPLAY`，跑上面的专属面板程序。
+- **Thermalright Hyper Vision 360 ARGB 冷头 LCD**：3.4 英寸圆屏，实拍中显示 39°C 温度读数，走 USB 显示器通道。
+- **ROG MAXIMUS Z790 HERO 板载副屏**：显示系统时间、日期与 CPU/GPU 温度（实拍中为 14:18 / 12/03、CPU 37°C、GPU 42°C），由主板自身固件驱动。
+
+三者在 macOS 下同时正常枚举，是这套配置专门验证过的组合；`SSDT-Z790-HERO-USB.aml` 的端口映射保证了 USB 设备不会因 15 端口限制而丢失。
 
 ---
 
@@ -121,6 +135,7 @@
 
 | 截图 | 说明 |
 | --- | --- |
+| ![机箱实拍](images/10-case-photo.jpg) | VALKYRIE VK03 机箱实拍（含三块屏幕，已清除 GPS 元数据） |
 | ![About This Hack](images/01-about-this-hack.png) | About This Hack 系统概览 |
 | ![USB 设备树](images/02-usb-tree.png) | 系统信息中的 USB 设备树，可见水冷 LCD、VK03 触控屏、AURA 控制器等 |
 | ![显卡与显示器](images/03-gpu-and-displays.png) | W6900X 显卡信息与双显示器参数 |
