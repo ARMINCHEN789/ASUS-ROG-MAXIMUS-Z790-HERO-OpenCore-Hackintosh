@@ -27,7 +27,7 @@
 
 ## 已验证可用的功能
 
-- **睡眠 / 唤醒正常**：合盖休眠、显示器休眠、USB 键鼠唤醒均已验证；`SSDT-PRW`、`SSDT-RTCAWAC`、`SSDT-EC` 与 `acpi-wake-type` 属性配合修正 Z790 的唤醒路径。
+- **睡眠 / 唤醒正常**：系统睡眠、显示器休眠、USB 键鼠唤醒均已验证；`SSDT-PRW`、`SSDT-RTCAWAC`、`SSDT-EC` 与 `acpi-wake-type` 属性配合修正 Z790 的唤醒路径。
 - **隔空投送（AirDrop）与隔空播放 / 投屏（AirPlay）正常**：Broadcom 无线网卡配合 `SimpleBCM.kext`，Handoff、通用剪贴板、屏幕镜像可正常使用。
 - **显卡全速驱动**：RX 6900 XT 通过设备 ID 伪装成 `0x73A2`（W6900X），Metal 3、硬件解码、多屏输出、30-bit 色深全部正常，并注入了 `PP_PhmSoftPowerPlayTable` 优化功耗曲线。
 - **雷电 4 / USB 3.2 全功能**：内置 Maple Ridge 控制器，USB 端口映射按 Z790 HERO 实机定制（`SSDT-Z790-HERO-USB.aml`）。
