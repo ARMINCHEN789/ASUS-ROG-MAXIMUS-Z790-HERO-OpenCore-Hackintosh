@@ -15,7 +15,7 @@
 | 内存 | 48 GB DDR5-7200 |
 | 显卡 | AMD Radeon RX 6900 XT 16 GB（伪装为 **Radeon Pro W6900X**） |
 | 雷电 | Intel Maple Ridge Thunderbolt 4（SSDT-THB4） |
-| 有线网络 | Intel I226-V 2.5GbE / Intel PRO/10000 万兆 |
+| 有线网络 | Intel I226-V 2.5GbE / Intel PRO/10000 万兆（均由 macOS 原生 DriverKit 驱动） |
 | 无线 | Broadcom 802.11ac + 蓝牙（SimpleBCM） |
 | 声卡 | USB Audio（主板 ALC4080，USB 总线原生识别） |
 | 主显示器 | U27G3X，6016×3384，UI 缩放 3008×1692 @ 60Hz，30-bit 色深，DP/雷电 |
@@ -34,6 +34,37 @@
 - **CPU 电源管理**：`CPUFriend` + 自定义数据 + `CpuTopologyRebuild`（引导参数 `ctrsmt=full`）提供完整的 P/E 核拓扑与变频。
 - **硬件监控**：CPU/GPU 温度、功耗、风扇转速、电压可通过 VirtualSMC 系列驱动读取。
 - **音频**：USB 声卡与显卡 HDMI/DP 音频输出正常。
+- **有线网络原生驱动**：I226-V 2.5G 与万兆网卡均由 macOS 内置的 DriverKit 驱动直接接管，无需第三方 kext，稳定性更好（详见下文）。
+
+---
+
+## 网卡驱动说明：为何不启用 AppleIGC 与 IntelLucy
+
+`EFI/OC/Kexts` 里虽然放了 `AppleIGC.kext`（Intel I225/I226 2.5GbE）和 `IntelLucy.kext`（Intel X550/82599 万兆），但两者在 `config.plist` 中均为 `Enabled = false`。原因是 **macOS Tahoe 26.7.3 已内置原生 DriverKit 网卡驱动**，系统会自动匹配这两块板载网卡：
+
+| 网卡 | 原生驱动 | 系统路径 |
+| --- | --- | --- |
+| Intel I226-V 2.5GbE | `com.apple.DriverKit-AppleEthernetE1000` | `/System/Library/DriverExtensions/com.apple.DriverKit-AppleEthernetE1000.dext` |
+| Intel PRO/10000 万兆（X550/82599） | `com.apple.DriverKit-AppleEthernetIXGBE` | `/System/Library/DriverExtensions/com.apple.DriverKit-AppleEthernetIXGBE.dext` |
+
+原生 DriverKit 驱动由 Apple 随系统维护，与内核电源管理、睡眠唤醒和网络栈的配合更稳定，因此**不需要、也不建议**再加载第三方网卡 kext——同时启用反而可能造成驱动冲突。保留这两个 kext 只是方便其他硬件配置或旧版 macOS 按需开启。
+
+---
+
+## USB 端口限制与 3.0 速率补丁
+
+Z790 HERO 的 USB 控制器端口数超过 macOS 的 15 端口上限，且部分后置端口会被降速到 USB 2.0。本配置采用 **laobamac 的 USB 补丁（支持 macOS 26.2 B2）**，通过 `config.plist → Kernel → Patch` 直接给内核打补丁，**完美突破 15 端口限制并恢复 USB 3.0 速率**。该方案不依赖删除 `XhciPortLimit` Quirk 之后的端口注入 hack，属于目前最干净的解决办法。
+
+当前启用的两条补丁（`Enabled = true`）：
+
+| # | Identifier | Base | 作用 | Comment |
+| --- | --- | --- | --- | --- |
+| 1 | `com.apple.iokit.IOUSBHostFamily` | `__ZN16AppleUSBHostPort15setPortLocationEv` | 突破 15 端口限制（cmp r15d, 0x0F） | `laobamac \| Crack XHCIPortLimit \| cmp r15d, 0x0F \| 26.0+` |
+| 2 | `com.apple.driver.usb.AppleUSBXHCI` | `__ZN12AppleUSBXHCI11createPortsEv` | 恢复 USB 3.0 速率（cmp eax, 0x0F） | `laobamac \| Crack XHCIPortLimit \| cmp eax, 0x0F \| 26.0+` |
+
+![OpenCore Configurator 中的 USB 补丁配置](images/11-usb-patch.png)
+
+> 说明：补丁界面中另外 3 条 `IOUSBHostFamily` 条目处于未启用状态（`false`），本机只启用上表这 2 条核心补丁即可正常工作；`SSDT-Z790-HERO-USB.aml` 提供定制端口映射，二者配合完成全部 USB 端口的正确识别。
 
 ---
 
@@ -82,8 +113,8 @@
 | 3 | **CPUFriend.kext** | 1.3.1 | 启用 | 动态注入 CPU 电源管理数据，配合数据提供者调整频率/电压策略。 |
 | 4 | **CPUFriendDataProvider.kext** | 1.0.0 | 启用 | 为 CPUFriend 提供针对 i5-14600KF 定制的电源管理配置数据（无可执行文件，纯资源 kext）。 |
 | 5 | **CpuTopologyRebuild.kext** | 2.0.4 | 启用 | 重建 Intel 大小核（P-core / E-core）拓扑，配合 `ctrsmt=full` 让 macOS 正确识别 14 核 20 线程。 |
-| 6 | **AppleIGC.kext** | 1.9 | 未启用 | Intel I225/I226 2.5GbE 网卡原生驱动。当前 I226-V 由其他方式驱动，故默认关闭，需要时可开启。 |
-| 7 | **IntelLucy.kext** | 1.1.6 | 未启用 | Intel X550/82599 等万兆（10GbE）网卡驱动，对应主板板载 PRO/10000 网口，按需启用。 |
+| 6 | **AppleIGC.kext** | 1.9 | 未启用 | Intel I225/I226 2.5GbE 网卡驱动。本机 I226-V 已由 macOS 原生 `DriverKit-AppleEthernetE1000` 驱动，更稳定，故无需启用。 |
+| 7 | **IntelLucy.kext** | 1.1.6 | 未启用 | Intel X550/82599 等万兆（10GbE）网卡驱动。板载 PRO/10000 已由原生 `DriverKit-AppleEthernetIXGBE` 驱动，故无需启用。 |
 | 8 | **RestrictEvents.kext** | 1.1.7 | 启用 | 屏蔽不受支持的硬件警告、修正内存/CPU 名称显示、阻止不必要的系统更新提示。 |
 | 9 | **SMCProcessor.kext** | 1.3.9 | 启用 | VirtualSMC 插件，提供 CPU 温度、功耗、频率等传感器数据。 |
 | 10 | **Applessd.kext** | 1.0 | 启用 | 补丁 kext，让第三方 NVMe SSD 与 ASMedia 存储控制器被识别为内置设备，支持休眠断连恢复。 |
@@ -125,6 +156,7 @@
 | 三码 | **全部为空（已去除）** |
 | OpenCore 版本 | 1.0.9（109-2026-11-08 Release） |
 | Kernel Quirks | `XhciPortLimit`、`DisableRtcChecksum`、`CustomSMBIOSGuid`、`ProvideCurrentCpuInfo`、`PowerTimeoutKernelPanic` 等已开启 |
+| Kernel Patch | laobamac USB 补丁 2 条（突破 15 端口 + 恢复 3.0 速率），另有 AppleRTC 唤醒补丁 1 条 |
 | Booter Quirks | `DevirtualiseMmio`、`RebuildAppleMemoryMap`、`SetupVirtualMap`、`SyncRuntimePermissions`、`ProtectUefiServices` 等已开启 |
 
 ---
@@ -136,6 +168,7 @@
 | 截图 | 说明 |
 | --- | --- |
 | ![机箱实拍](images/10-case-photo.jpg) | VALKYRIE VK03 机箱实拍（含三块屏幕，已清除 GPS 元数据） |
+| ![USB 补丁](images/11-usb-patch.png) | OpenCore Configurator 中的 laobamac USB 补丁配置 |
 | ![About This Hack](images/01-about-this-hack.png) | About This Hack 系统概览 |
 | ![USB 设备树](images/02-usb-tree.png) | 系统信息中的 USB 设备树，可见水冷 LCD、VK03 触控屏、AURA 控制器等 |
 | ![显卡与显示器](images/03-gpu-and-displays.png) | W6900X 显卡信息与双显示器参数 |
